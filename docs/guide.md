@@ -348,16 +348,16 @@ ssh -o KexAlgorithms=mlkem768nistp256-sha256 user@host
 
 ## 5b. RHHI / bootc Image Behavior
 
-Red Hat Hardened Images (`rhel-bootc`) follow the same PQ/FIPS rules as UBI containers but ship different OpenSSL versions by RHEL major:
+Red Hat Hardened Images (`rhel-bootc`) follow the same PQ/FIPS rules as UBI containers. Both RHEL 10.3 and 9.9 bootc images ship OpenSSL 3.5.10:
 
-| Image | OpenSSL | ML-KEM Support |
-|-------|---------|----------------|
-| `registry.redhat.io/rhel10/rhel-bootc:latest` | 3.5+ | Full — all 7 ML-KEM hybrids in DEFAULT; FIPS filters to SecP256r1/SecP384r1 |
-| `registry.redhat.io/rhel9/rhel-bootc:latest` | 3.2 | Partial — ML-KEM-512/768/1024 (pure), fewer hybrid groups |
+| Image | OpenSSL | ML-KEM Support | PQ.pmod |
+|-------|---------|----------------|---------|
+| `registry.redhat.io/rhel10/rhel-bootc:latest` | 3.5.10 | Full — all 7 ML-KEM hybrids in DEFAULT; FIPS filters to SecP256r1/SecP384r1 | NO (TEST-PQ.pmod only) |
+| `registry.redhat.io/rhel9/rhel-bootc:latest` | 3.5.10 | Full — all 7 ML-KEM hybrids in DEFAULT; FIPS filters to SecP256r1/SecP384r1 | YES |
 
 **On a FIPS host:** both RHEL 10 and RHEL 9 bootc images show only `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` — auto-FIPS filters the rest.
 
-**On a non-FIPS host:** RHEL 10 bootc has the full 7-hybrid set (identical to UBI 10). RHEL 9 bootc has the pure ML-KEM algorithms but fewer X25519/X448 hybrids because OpenSSL 3.2 predates those hybrid groups.
+**On a non-FIPS host:** both RHEL 10.3 and 9.9 bootc images have the full 7-hybrid set (identical to UBI 10). RHEL 9.9 bootc additionally ships `PQ.pmod`, so `:PQ` subpolicy is available there (unlike RHEL 10).
 
 **Testing bootc images:**
 ```bash
