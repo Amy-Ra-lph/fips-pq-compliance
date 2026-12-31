@@ -42,7 +42,7 @@ podman run --rm your-ubi-image openssl list -kem-algorithms 2>/dev/null | grep -
     └── test-rpm-signing.sh          # RPM V6 key import validation
 ```
 
-## Key Findings (RHEL 10.2 / OpenSSL 3.5.10)
+## Key Findings (RHEL 10.2–10.3 / OpenSSL 3.5.10)
 
 | Scenario | ML-KEM Available | Groups |
 |----------|-----------------|--------|
@@ -50,6 +50,19 @@ podman run --rm your-ubi-image openssl list -kem-algorithms 2>/dev/null | grep -
 | FIPS host (auto-fips) | FIPS-approved only | **SecP256r1MLKEM768**, **SecP384r1MLKEM1024** |
 | FORCE_FIPS on non-FIPS host | FIPS-approved only | **SecP256r1MLKEM768**, **SecP384r1MLKEM1024** |
 | FORCE_FIPS on FIPS host | FIPS-approved only | **SecP256r1MLKEM768**, **SecP384r1MLKEM1024** |
+
+### RHHI / bootc Image Results
+
+Red Hat Hardened Images (bootc) tested alongside UBI containers:
+
+| Image | Host | ML-KEM Algorithms |
+|-------|------|--------------------|
+| `rhel10/rhel-bootc:latest` (10.3) | Non-FIPS | 7 hybrids (full set, same as UBI 10 DEFAULT) |
+| `rhel10/rhel-bootc:latest` (10.3) | FIPS | SecP256r1MLKEM768, SecP384r1MLKEM1024 only |
+| `rhel9/rhel-bootc:latest` (9.9) | Non-FIPS | ML-KEM-512/768/1024 (pure, fewer hybrids — OpenSSL 3.2) |
+| `rhel9/rhel-bootc:latest` (9.9) | FIPS | SecP256r1MLKEM768, SecP384r1MLKEM1024 only |
+
+RHEL 10.3 bootc has the same full ML-KEM hybrid support as UBI 10. RHEL 9.9 bootc has ML-KEM but fewer hybrid groups due to OpenSSL 3.2.
 
 ### PQ.pmod Availability
 
