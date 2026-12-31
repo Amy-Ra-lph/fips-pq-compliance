@@ -1,0 +1,8 @@
+FROM registry.access.redhat.com/ubi10/ubi:latest AS builder
+RUN dnf install -y crypto-policies-scripts
+
+FROM registry.access.redhat.com/ubi10/ubi-micro:latest
+COPY --from=builder /etc/crypto-policies/ /etc/crypto-policies/
+COPY --from=builder /usr/share/crypto-policies/ /usr/share/crypto-policies/
+ENV OPENSSL_FORCE_FIPS_MODE=1
+CMD ["sleep", "infinity"]

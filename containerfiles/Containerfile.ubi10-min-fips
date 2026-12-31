@@ -1,0 +1,4 @@
+FROM registry.access.redhat.com/ubi10/ubi-minimal:latest
+RUN microdnf install -y crypto-policies-scripts openssl && microdnf clean all
+ENV OPENSSL_FORCE_FIPS_MODE=1
+CMD ["sleep", "infinity"]

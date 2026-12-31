@@ -1,0 +1,3 @@
+FROM registry.access.redhat.com/ubi9/ubi:latest
+RUN dnf install -y crypto-policies-scripts openssl && dnf clean all
+CMD ["sleep", "infinity"]
