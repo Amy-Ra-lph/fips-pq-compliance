@@ -93,6 +93,37 @@ See [docs/guide.md](docs/guide.md) for full details.
 | SSH KEX | mlkem768x25519-sha256 | **mlkem768nistp256-sha256** |
 | SSH KEX (higher) | mlkem1024nistp384-sha384 | **mlkem1024nistp384-sha384** |
 
+## Stock UBI Micro: No Crypto Libraries
+
+A stock (unmodified) UBI micro image ships **zero crypto libraries**:
+
+| Component | Stock UBI Micro | Stock UBI Minimal/Standard |
+|-----------|----------------|---------------------------|
+| `libcrypto.so` (OpenSSL) | **Not present** | Present |
+| `libssl.so` | **Not present** | Present |
+| `libgnutls.so` | **Not present** | Present |
+| `/etc/crypto-policies/` | **Not present** | Present |
+| `openssl` CLI | **Not present** | Present (minimal: installable) |
+| `update-crypto-policies` | **Not present** | Present |
+
+Verified on UBI 10 micro (RHEL 10.3) and UBI 9 micro (RHEL 9.9) — 2026-12-31.
+
+**What this means:**
+- Stock UBI micro performs **no TLS, no SSH, no cryptographic operations** — there is nothing to be FIPS-compliant about
+- `/proc/sys/crypto/fips_enabled=1` on a FIPS host is readable from the container but irrelevant — no OpenSSL to activate FIPS mode in
+- Any application COPY'd into the image must bring its own crypto libraries (statically linked or via multi-stage build)
+- For FIPS + PQ compliance, use the multi-stage Containerfile patterns in this repo to inject OpenSSL + crypto-policies
+
+**What stock UBI micro DOES ship:** glibc, bash, coreutils, PAM, SELinux libs, audit libs, ncurses, pcre2. No crypto.
+
+### Proving Compliance Without Modifying the Image
+
+If you can't modify the image, three approaches:
+
+1. **Sidecar/debug container** — attach a container with `openssl` CLI to the same network namespace (`oc debug` or `podman --net=container:`). Connect to the app's TLS listener and verify negotiated algorithms.
+2. **Application-level attestation** — if the app links against OpenSSL (most do via libssl), it can self-report FIPS status. Python: `ssl.OPENSSL_VERSION`. The app logs TLS cipher/group at connection time.
+3. **External probe** — connect from outside with `openssl s_client -connect host:port -groups SecP256r1MLKEM768` and check `Negotiated TLS1.3 group:` in output.
+
 ## Requirements
 
 - RHEL 10.2+ or UBI 10 container images (OpenSSL 3.5.10+)

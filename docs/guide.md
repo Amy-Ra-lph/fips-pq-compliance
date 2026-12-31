@@ -526,6 +526,63 @@ All six variants built successfully on both hosts:
 
 ---
 
+## 7. Stock UBI Micro: Crypto Inventory and FIPS Implications
+
+### 7.1 What Ships in Stock UBI Micro
+
+Stock (unmodified) UBI micro images ship **zero cryptographic libraries**. Verified 2026-12-31 on both UBI 10 micro (RHEL 10.3) and UBI 9 micro (RHEL 9.9):
+
+| Component | Present? | Notes |
+|-----------|----------|-------|
+| `libcrypto.so` (OpenSSL) | **No** | Not installed |
+| `libssl.so` | **No** | Not installed |
+| `libgnutls.so` | **No** | Not installed |
+| `libnss3.so` (NSS crypto) | **No** | Only `libnss_compat/dns/files` (glibc name service switch, not crypto) |
+| `/etc/crypto-policies/` | **No** | Directory does not exist |
+| `openssl` CLI | **No** | Not installed |
+| `update-crypto-policies` | **No** | Not installed |
+| FIPS-related files | **No** | No `fips*.cnf`, no FIPS provider config |
+
+**What IS present:** glibc (`libc.so.6`), bash, coreutils, PAM, SELinux libs (`libselinux.so.1`), audit libs, ncurses, pcre2, libcap, libattr/libacl.
+
+### 7.2 FIPS Implications
+
+**Q: If `/proc/sys/crypto/fips_enabled=1` on the host, does that activate FIPS in a stock UBI micro container?**
+
+A: The file is readable (`cat /proc/sys/crypto/fips_enabled` returns `1`) but has no effect — there is no OpenSSL library in the container to read it. The auto-FIPS mechanism requires `libcrypto.so` to be present and loaded by an application. With no crypto libraries, there are no cryptographic operations and nothing to be FIPS-compliant about.
+
+**Q: Does stock UBI micro need FIPS certification?**
+
+A: No. FIPS 140-3 validates cryptographic modules. Stock UBI micro contains no cryptographic modules. Any application COPY'd into the image must bring its own crypto libraries (either statically linked, or injected via multi-stage build). The FIPS compliance obligation travels with those libraries, not the base image.
+
+**Q: How do I add FIPS + PQ to UBI micro?**
+
+A: Use the multi-stage Containerfile patterns in Appendix A. The builder stage extracts `crypto-policies` + `openssl-libs` from UBI standard; the final stage COPY's them into UBI micro. Set `OPENSSL_FORCE_FIPS_MODE=1` for non-FIPS hosts (EKS).
+
+### 7.3 Proving Compliance Without Modifying the Image
+
+If the image cannot be modified (e.g., third-party compliance audit of the stock base):
+
+1. **Sidecar/debug container** — attach a container with `openssl` CLI sharing the app's network namespace. Connect to the TLS listener and verify negotiated algorithms from outside:
+   ```bash
+   # Kubernetes
+   oc debug -it --image=registry.access.redhat.com/ubi10/ubi -- \
+     openssl s_client -connect localhost:27017 -groups SecP256r1MLKEM768
+   # podman
+   podman run --rm --net=container:<app-cid> ubi10/ubi \
+     openssl s_client -connect localhost:27017 -groups SecP256r1MLKEM768
+   ```
+
+2. **Application-level attestation** — if the app links against OpenSSL, it can report FIPS status at startup. Check `Negotiated TLS1.3 group:` in connection logs.
+
+3. **External network probe** — from any host with `openssl`:
+   ```bash
+   openssl s_client -connect <container-ip>:27017 \
+     -groups SecP256r1MLKEM768 2>&1 | grep "Negotiated TLS1.3 group"
+   ```
+
+---
+
 ## Appendix A: Containerfile Templates
 
 ### A.1 MongoDB on UBI-micro with FIPS + PQ
